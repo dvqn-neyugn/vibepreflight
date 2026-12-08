@@ -10,6 +10,6 @@ window.VIBEPREFLIGHT_CONFIG = {
   checkoutMonthlyUrl: 'https://buy.polar.sh/polar_cl_TRwcaeaGxIq5UVHuboOwkwWNw801vCmzHVyQ91hUEkq',
   checkoutLifetimeUrl: 'https://buy.polar.sh/polar_cl_EoS5repeaLJIX76uoyuspnULIkSkuHxx9qZNT0ujJp6',
   githubRepoUrl: 'https://github.com/dvqn-neyugn/vibepreflight',
-  npmPackageName: 'vibepreflight',
+  npmPackageName: 'vibepreflight-cli',
   supportEmail: 'neyugn.q@proton.me',
 };

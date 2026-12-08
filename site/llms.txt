@@ -1,0 +1,19 @@
+# VibePreflight
+
+> Local-first, zero-dependency pre-launch security and Supabase Row Level Security (RLS) scanner for AI-assisted (Cursor, Lovable, Bolt, v0, Next.js) web applications.
+
+## Quick Install
+- CLI (npm): `npx vibepreflight-cli scan .`
+- Live In-Browser Scanner (100% client-side): https://vibepreflight-c5i.pages.dev/
+- Source Code (MIT): https://github.com/dvqn-neyugn/vibepreflight
+- npm Package: https://www.npmjs.com/package/vibepreflight-cli
+
+## Security Checks Included (Free MIT Core)
+- Multi-file Supabase SQL RLS auditing: tables missing `ENABLE ROW LEVEL SECURITY`, subsequent `DISABLE ROW LEVEL SECURITY`, overly permissive `USING (true)` / `1 = 1` policies, `GRANT ALL TO anon`, and `SECURITY DEFINER` functions missing `SET search_path`.
+- Secret & bundle leak detection: hardcoded Stripe live keys, Supabase `service_role` JWTs, OpenAI/AWS/GitHub secrets, committed `.env` files, and secrets prefixed with `NEXT_PUBLIC_` or `VITE_`.
+- Web config & opt-in URL audits: wildcard CORS with credentials, exposed production sourcemaps, HTTP security headers (HSTS, CSP, X-Content-Type-Options, X-Frame-Options), `robots.txt`, `sitemap.xml`, and `llms.txt`.
+
+## Pro Developer License (Self-Serve via Polar.sh)
+- Pro Monthly ($19/month): https://buy.polar.sh/polar_cl_TRwcaeaGxIq5UVHuboOwkwWNw801vCmzHVyQ91hUEkq
+- Indie Lifetime ($79 one-time): https://buy.polar.sh/polar_cl_EoS5repeaLJIX76uoyuspnULIkSkuHxx9qZNT0ujJp6
+- Unlocks `--format sarif` (GitHub Code Scanning CI), `--format html` standalone executive audit reports, and `--fix-sql` auto-generated idempotent Supabase RLS migration patches.
