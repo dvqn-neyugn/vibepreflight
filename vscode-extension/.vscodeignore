@@ -1,0 +1,7 @@
+test/**
+build-vsix.ps1
+media/render_icon.py
+**/__pycache__/**
+**/*.pyc
+*.vsix
+.git/**

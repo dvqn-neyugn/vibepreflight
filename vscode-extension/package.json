@@ -1,0 +1,70 @@
+{
+  "name": "vibepreflight-vscode",
+  "displayName": "VibePreflight — Supabase RLS & Pre-Launch Security Guard",
+  "description": "Real-time VS Code diagnostics for Supabase RLS gaps, leaked API keys, NEXT_PUBLIC_/VITE_ secret exposure, wildcard CORS, and exposed sourcemaps.",
+  "version": "1.0.0",
+  "publisher": "vibepreflight",
+  "homepage": "https://vibepreflight-c5i.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dvqn-neyugn/vibepreflight.git"
+  },
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "supabase",
+    "rls",
+    "security",
+    "nextjs",
+    "vibecoding",
+    "cursor",
+    "secrets"
+  ],
+  "activationEvents": [
+    "onLanguage:sql",
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:dotenv",
+    "onCommand:vibepreflight.scanWorkspace",
+    "onCommand:vibepreflight.generateRlsFix"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "vibepreflight.scanWorkspace",
+        "title": "VibePreflight: Scan Workspace for Pre-Launch Security Issues"
+      },
+      {
+        "command": "vibepreflight.generateRlsFix",
+        "title": "VibePreflight: Generate Supabase RLS SQL Fix Patch"
+      }
+    ],
+    "configuration": {
+      "title": "VibePreflight",
+      "properties": {
+        "vibepreflight.scanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically run VibePreflight security diagnostics whenever a supported file is opened or saved."
+        },
+        "vibepreflight.polarLicenseKey": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Polar.sh Pro license key for SARIF/HTML export integrations."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

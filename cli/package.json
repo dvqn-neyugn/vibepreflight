@@ -1,0 +1,40 @@
+{
+  "name": "vibepreflight",
+  "version": "1.0.0",
+  "description": "Local-first pre-launch security & Supabase RLS pre-flight scanner for AI-coded (Cursor/Lovable/Bolt/Next.js) apps.",
+  "type": "module",
+  "main": "./src/index.js",
+  "bin": {
+    "vibepreflight": "./bin/vibepreflight.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "security",
+    "supabase",
+    "rls",
+    "nextjs",
+    "vibecoding",
+    "cursor",
+    "lovable",
+    "preflight",
+    "sarif",
+    "secret-scanner"
+  ],
+  "author": "VibePreflight",
+  "homepage": "https://vibepreflight-c5i.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dvqn-neyugn/vibepreflight.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

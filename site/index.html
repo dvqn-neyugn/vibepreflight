@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibePreflight — Local-First Supabase RLS &amp; Pre-Launch Security Scanner</title>
+  <meta name="description" content="Catch missing Supabase Row Level Security, leaked NEXT_PUBLIC_ keys, wildcard CORS, and exposed sourcemaps locally before launch. CLI + VS Code Extension." />
+  <meta property="og:title" content="VibePreflight — Pre-Launch Security Scanner for AI-Coded Apps" />
+  <meta property="og:description" content="Local-first CLI and VS Code extension catching Supabase RLS flaws and leaked keys in 2 seconds." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">VP</span>
+        <span>VibePreflight</span>
+      </a>
+      <div class="nav-links">
+        <a class="hide-mobile" href="#demo">Live Demo</a>
+        <a class="hide-mobile" href="#features">Checks</a>
+        <a href="#pricing">Pricing</a>
+        <a class="btn btn-primary" href="#pricing">Get Pro Key</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero container">
+    <div class="pill">100% Local-First CLI &middot; VS Code Extension &middot; Zero Telemetry</div>
+    <h1>Stop Shipping Exposed Supabase Tables &amp; Leaked Keys</h1>
+    <p>
+      Built fast with Cursor, Lovable, Bolt, or v0? Run <strong>VibePreflight</strong> locally in 2 seconds to catch missing Supabase RLS, <code>USING (true)</code> policies, <code>NEXT_PUBLIC_</code> secret leaks, and wildcard CORS before real users sign up.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#demo">Try Live Browser Scanner</a>
+      <a class="btn btn-secondary" href="#pricing">Compare Free vs Pro</a>
+    </div>
+    <div class="cli-install" id="cli-install-cmd">
+      <span>$ npx vibepreflight scan .</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="section container" id="demo">
+      <h2 class="section-title">Interactive Pre-Flight Scanner (Runs 100% in Your Browser)</h2>
+      <p class="section-sub">Paste your Supabase SQL migration, <code>.env</code>, or Next.js/Express config below — nothing is ever uploaded to any server.</p>
+
+      <div class="demo-box">
+        <div class="preset-row">
+          <button type="button" class="preset-btn active" data-preset="supabase">Preset 1: Vulnerable Supabase SQL</button>
+          <button type="button" class="preset-btn" data-preset="env">Preset 2: Leaked .env &amp; CORS</button>
+          <button type="button" class="preset-btn" data-preset="clean">Preset 3: Hardened Clean Schema</button>
+          <button type="button" class="btn btn-primary" id="run-scan-btn" style="margin-left:auto;padding:8px 16px;">Run Scan</button>
+        </div>
+
+        <div class="demo-grid">
+          <div>
+            <label for="code-input" style="display:block;font-size:12px;color:#94a3b8;margin-bottom:6px;">Code / SQL / Config Input</label>
+            <textarea id="code-input" spellcheck="false"></textarea>
+          </div>
+
+          <div class="results-panel" id="results-panel" aria-live="polite">
+            <div class="score-bar">
+              <div>
+                <div style="font-size:12px;color:#94a3b8;text-transform:uppercase;">Security Score</div>
+                <div id="counts-line" style="font-size:13px;color:#cbd5e1;">Ready</div>
+              </div>
+              <div class="score-value" id="score-value">--/100</div>
+            </div>
+            <div id="findings-list"></div>
+          </div>
+        </div>
+
+        <div class="fix-sql-box" id="fix-sql-wrapper">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:13px;color:#34d399;">Pro Feature Preview: Auto-Generated Idempotent Supabase RLS Patch (--fix-sql)</strong>
+            <button type="button" class="preset-btn" id="toggle-fix-btn">Hide SQL Patch</button>
+          </div>
+          <pre id="fix-sql-output"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="features">
+      <h2 class="section-title">What VibePreflight Catches Automatically</h2>
+      <p class="section-sub">Engineered specifically for modern AI-assisted SaaS stacks (Next.js, Vite, Supabase, Postgres, Express, FastAPI).</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Supabase &amp; Postgres RLS</h3>
+          <p>Flags public tables missing <code>ENABLE ROW LEVEL SECURITY</code>, permissive <code>USING (true)</code> rules, <code>GRANT ALL TO anon</code>, and unpinned <code>SECURITY DEFINER</code> functions across multi-file migrations.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Client Secret &amp; Env Leaks</h3>
+          <p>Detects hardcoded Stripe live keys, OpenAI/AWS/GitHub/Supabase <code>service_role</code> keys, committed <code>.env</code> files, and secrets mistakenly prefixed with <code>NEXT_PUBLIC_</code> or <code>VITE_</code>.</p>
+        </div>
+        <div class="feature-card">
+          <h3>CI SARIF, HTML &amp; URL Audits</h3>
+          <p>Validate opt-in production URLs for HSTS, CSP, <code>robots.txt</code>, <code>sitemap.xml</code>, and <code>llms.txt</code>. Pro license unlocks SARIF 2.1.0 for GitHub Code Scanning, HTML reports, and <code>--fix-sql</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="pricing">
+      <h2 class="section-title">Simple Self-Serve Software Pricing</h2>
+      <p class="section-sub">Instant automated license key delivery via Polar.sh (Merchant of Record). 14-day no-questions-asked refund guarantee.</p>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <div>
+            <h3>Open-Source Free</h3>
+            <div class="price-num">$0 <span>/ forever (MIT)</span></div>
+            <ul class="price-list">
+              <li>Unlimited local CLI scans (<code>text</code> &amp; <code>json</code>)</li>
+              <li>VS Code real-time Problems diagnostics</li>
+              <li>Opt-in URL security &amp; GEO header audit</li>
+              <li>Zero external dependencies, 100% offline</li>
+            </ul>
+          </div>
+          <a class="btn btn-secondary" href="#demo">Run Free Now</a>
+        </div>
+
+        <div class="price-card featured">
+          <div>
+            <div class="pill" style="margin-bottom:8px;">Most Popular</div>
+            <h3>Pro Developer License</h3>
+            <div class="price-num">$19 <span>/ month</span></div>
+            <ul class="price-list">
+              <li>Everything in Free</li>
+              <li><code>--format sarif</code> (GitHub Code Scanning CI)</li>
+              <li><code>--format html</code> Executive Audit Reports</li>
+              <li><code>--fix-sql</code> Auto-Generated Supabase RLS Patches</li>
+              <li>Instant Polar.sh License Key + 7-day offline cache</li>
+            </ul>
+          </div>
+          <a class="btn btn-primary" id="checkout-monthly-btn" href="#pricing" target="_blank" rel="noopener">Buy Pro Monthly ($19)</a>
+        </div>
+
+        <div class="price-card">
+          <div>
+            <h3>Indie Lifetime License</h3>
+            <div class="price-num">$79 <span>/ one-time</span></div>
+            <ul class="price-list">
+              <li>All Pro CLI &amp; CI features forever (v1.x)</li>
+              <li>Use across unlimited personal &amp; commercial repos</li>
+              <li>Automated Polar.sh license key activation</li>
+              <li>14-day full refund guarantee</li>
+            </ul>
+          </div>
+          <a class="btn btn-secondary" id="checkout-lifetime-btn" href="#pricing" target="_blank" rel="noopener">Buy Lifetime ($79)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>&copy; 2026 VibePreflight Software. Self-serve developer tooling billed securely by Polar.sh (Merchant of Record).</div>
+      <div class="footer-links">
+        <a href="./legal/terms.html">Terms of Service</a>
+        <a href="./legal/privacy.html">Privacy Policy</a>
+        <a href="./legal/refund.html">Refund Policy</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./config.js"></script>
+  <script src="./scanner-browser.js"></script>
+  <script>
+    (function () {
+      const PRESETS = {
+        supabase: `-- Typical AI-generated Supabase schema BEFORE pre-flight check\nCREATE TABLE public.profiles (\n  id uuid PRIMARY KEY,\n  email text NOT NULL,\n  stripe_customer_id text\n);\n\nCREATE TABLE public.invoices (\n  id uuid PRIMARY KEY,\n  user_id uuid NOT NULL,\n  amount_cents integer\n);\n\nALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;\nCREATE POLICY "allow_all_mvp" ON public.invoices FOR ALL USING (true);\nGRANT ALL ON TABLE public.profiles TO anon;`,
+        env: `# Accidentally bundled secrets + insecure CORS\nNEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.demoSig998877\nSTRIPE_SECRET=sk_live_51DemoLeakySecretKey9988776655\n\n// express server.js\napp.use(cors({ origin: '*', credentials: true }));\n// next.config.js\nmodule.exports = { productionBrowserSourceMaps: true };`,
+        clean: `-- Hardened Supabase Schema (Score 100/100)\nCREATE TABLE public.projects (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  user_id uuid NOT NULL REFERENCES auth.users(id),\n  name text NOT NULL\n);\n\nALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON TABLE public.projects FROM anon;\n\nCREATE POLICY "projects_owner_all"\nON public.projects FOR ALL TO authenticated\nUSING ((SELECT auth.uid()) = user_id)\nWITH CHECK ((SELECT auth.uid()) = user_id);`
+      };
+
+      const cfg = window.VIBEPREFLIGHT_CONFIG || {};
+      const mBtn = document.getElementById('checkout-monthly-btn');
+      const lBtn = document.getElementById('checkout-lifetime-btn');
+      if (cfg.checkoutMonthlyUrl) mBtn.href = cfg.checkoutMonthlyUrl;
+      if (cfg.checkoutLifetimeUrl) lBtn.href = cfg.checkoutLifetimeUrl;
+
+      const inputEl = document.getElementById('code-input');
+      const scoreEl = document.getElementById('score-value');
+      const countsEl = document.getElementById('counts-line');
+      const listEl = document.getElementById('findings-list');
+      const fixSqlEl = document.getElementById('fix-sql-output');
+      const toggleFixBtn = document.getElementById('toggle-fix-btn');
+      let currentPreset = 'supabase';
+
+      function esc(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function runScan() {
+        const res = window.VibePreflightBrowser.scanBrowserSnippet(currentPreset, inputEl.value);
+        scoreEl.textContent = `${res.score}/100`;
+        scoreEl.style.color = res.score >= 80 ? '#34d399' : res.score >= 50 ? '#f59e0b' : '#ef4444';
+        countsEl.textContent = `${res.findings.length} finding(s) — CRIT: ${res.counts.CRITICAL} | HIGH: ${res.counts.HIGH} | MED: ${res.counts.MEDIUM}`;
+
+        if (res.findings.length === 0) {
+          listEl.innerHTML = '<div style="padding:18px;border:1px solid rgba(52,211,153,0.35);border-radius:10px;color:#34d399;font-weight:700;">PASS: 0 security issues detected in this snippet.</div>';
+        } else {
+          listEl.innerHTML = res.findings.map((f) => `
+            <div class="finding-card ${esc(f.severity)}">
+              <div class="finding-head">
+                <strong>${esc(f.ruleId)} &middot; ${esc(f.title)}</strong>
+                <span class="sev-tag ${esc(f.severity)}">${esc(f.severity)} (L${f.line})</span>
+              </div>
+              <div style="color:#cbd5e1;margin-bottom:4px;">${esc(f.message)}</div>
+              <div style="color:#94a3b8;font-size:12px;">Fix: ${esc(f.remediation)}</div>
+            </div>
+          `).join('');
+        }
+        fixSqlEl.textContent = res.fixSql;
+      }
+
+      document.querySelectorAll('.preset-btn[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.preset-btn[data-preset]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentPreset = btn.getAttribute('data-preset');
+          inputEl.value = PRESETS[currentPreset] || '';
+          runScan();
+        });
+      });
+
+      document.getElementById('run-scan-btn').addEventListener('click', runScan);
+      toggleFixBtn.addEventListener('click', () => {
+        const hidden = fixSqlEl.style.display === 'none';
+        fixSqlEl.style.display = hidden ? 'block' : 'none';
+        toggleFixBtn.textContent = hidden ? 'Hide SQL Patch' : 'Show SQL Patch';
+      });
+
+      inputEl.value = PRESETS.supabase;
+      runScan();
+    })();
+  </script>
+</body>
+</html>
