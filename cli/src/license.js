@@ -11,8 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const DEFAULT_POLAR_API_BASE = 'https://api.polar.sh';
-// Placeholder org UUID until human completes HITL Polar.sh organization setup
-export const DEFAULT_POLAR_ORG_ID = '00000000-0000-0000-0000-000000000000';
+// Live Polar.sh organization UUID for VibePreflight (provisioned 2026-12-08)
+export const DEFAULT_POLAR_ORG_ID = 'dd90681a-7268-4458-8d30-4693181a9679';
 const OFFLINE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function getDefaultCachePath() {

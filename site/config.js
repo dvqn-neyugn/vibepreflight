@@ -5,11 +5,11 @@
 window.VIBEPREFLIGHT_CONFIG = {
   productName: 'VibePreflight',
   version: '1.0.0',
-  polarOrganizationId: '00000000-0000-0000-0000-000000000000',
-  // Set live Polar.sh checkout links after Polar organization review approval:
-  checkoutMonthlyUrl: 'https://buy.polar.sh/REPLACE_WITH_PRO_MONTHLY_CHECKOUT_ID',
-  checkoutLifetimeUrl: 'https://buy.polar.sh/REPLACE_WITH_PRO_LIFETIME_CHECKOUT_ID',
+  polarOrganizationId: 'dd90681a-7268-4458-8d30-4693181a9679',
+  // Live Polar.sh checkout links (pure self-serve software License Keys):
+  checkoutMonthlyUrl: 'https://buy.polar.sh/polar_cl_TRwcaeaGxIq5UVHuboOwkwWNw801vCmzHVyQ91hUEkq',
+  checkoutLifetimeUrl: 'https://buy.polar.sh/polar_cl_EoS5repeaLJIX76uoyuspnULIkSkuHxx9qZNT0ujJp6',
   githubRepoUrl: 'https://github.com/dvqn-neyugn/vibepreflight',
   npmPackageName: 'vibepreflight',
-  supportEmail: 'support@vibepreflight.dev',
+  supportEmail: 'neyugn.q@proton.me',
 };
