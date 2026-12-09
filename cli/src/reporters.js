@@ -72,7 +72,7 @@ export function formatSarifReport(result) {
           driver: {
             name: 'VibePreflight',
             version: '1.0.0',
-            informationUri: 'https://vibepreflight.dev',
+            informationUri: 'https://vibepreflight-c5i.pages.dev',
             rules: [...uniqueRules.values()],
           },
         },

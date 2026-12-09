@@ -78,6 +78,7 @@ test('scanDirectory detects secrets, client-exposed env, Supabase RLS flaws, COR
     // Pro formatters produce valid outputs
     const sarif = JSON.parse(formatSarifReport(result));
     assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].tool.driver.informationUri, 'https://vibepreflight-c5i.pages.dev');
     assert.equal(sarif.runs[0].results.length, result.findings.length);
 
     const html = formatHtmlReport(result);

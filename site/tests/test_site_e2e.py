@@ -14,12 +14,30 @@ SITE_DIR = Path(__file__).resolve().parents[1]
 ASSETS_DIR = SITE_DIR / "assets"
 
 
+def _load_csp_headers() -> list[tuple[str, str]]:
+    headers_file = SITE_DIR / "_headers"
+    parsed: list[tuple[str, str]] = []
+    if headers_file.exists():
+        for raw_line in headers_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("/") or ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            parsed.append((k.strip(), v.strip()))
+    return parsed
+
+
 def _serve_site() -> tuple[http.server.ThreadingHTTPServer, int]:
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE_DIR))
+    extra_headers = _load_csp_headers()
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(SITE_DIR), **kwargs)
+
+        def end_headers(self) -> None:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+            super().end_headers()
 
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002
             return
@@ -62,6 +80,21 @@ def test_site_e2e_interactive_demo_legal_and_screenshots() -> None:
             assert score_1 in {"0/100", "25/100"}
             assert "VP-SUPA-001" in page.locator("#findings-list").inner_text()
             assert "ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;" in page.locator("#fix-sql-output").inner_text()
+
+            # 1b. Verify Direct VS Code (.vsix) download links & Pro preview images loaded cleanly
+            expected_vsix = (
+                "https://github.com/dvqn-neyugn/vibepreflight/releases/download/v1.0.0/"
+                "vibepreflight-vscode-1.0.0.vsix"
+            )
+            assert page.locator("#hero-vsix-btn").get_attribute("href") == expected_vsix
+            assert page.locator("#pricing-vsix-btn").get_attribute("href") == expected_vsix
+            assert "code --install-extension vibepreflight-vscode-1.0.0.vsix" in page.locator("body").inner_text()
+
+            for img_src in ("./pro-html-preview.png", "./pro-sarif-preview.png"):
+                img = page.locator(f'img[src="{img_src}"]')
+                assert img.is_visible(), f"Preview image {img_src} not visible"
+                natural_width = img.evaluate("el => el.complete ? el.naturalWidth : 0")
+                assert natural_width > 0, f"Preview image {img_src} failed to load (naturalWidth={natural_width})"
 
             # Capture desktop full-page screenshot + hero/demo viewport screenshot
             desktop_full = ASSETS_DIR / "site-desktop-1440-full.png"

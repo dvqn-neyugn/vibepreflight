@@ -4,6 +4,7 @@
 
 ## Quick Install
 - CLI (npm): `npx vibepreflight-cli scan .`
+- Direct VS Code Extension (`.vsix`): https://github.com/dvqn-neyugn/vibepreflight/releases/download/v1.0.0/vibepreflight-vscode-1.0.0.vsix (`code --install-extension vibepreflight-vscode-1.0.0.vsix`)
 - Live In-Browser Scanner (100% client-side): https://vibepreflight-c5i.pages.dev/
 - Source Code (MIT): https://github.com/dvqn-neyugn/vibepreflight
 - npm Package: https://www.npmjs.com/package/vibepreflight-cli

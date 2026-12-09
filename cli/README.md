@@ -1,11 +1,11 @@
-# vibepreflight
+# vibepreflight-cli
 
 Local-first pre-launch security & Supabase RLS pre-flight scanner for AI-coded apps (Cursor, Lovable, Bolt, v0, Next.js, Vite, Express, FastAPI).
 
 ## Install & Run (Zero External Dependencies)
 ```bash
-npx vibepreflight scan .
-npx vibepreflight audit-url https://your-own-app.com
+npx vibepreflight-cli scan .
+npx vibepreflight-cli audit-url https://your-own-app.com
 ```
 
 ## What It Checks

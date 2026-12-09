@@ -9,6 +9,7 @@ window.VIBEPREFLIGHT_CONFIG = {
   // Live Polar.sh checkout links (pure self-serve software License Keys):
   checkoutMonthlyUrl: 'https://buy.polar.sh/polar_cl_TRwcaeaGxIq5UVHuboOwkwWNw801vCmzHVyQ91hUEkq',
   checkoutLifetimeUrl: 'https://buy.polar.sh/polar_cl_EoS5repeaLJIX76uoyuspnULIkSkuHxx9qZNT0ujJp6',
+  vsixDownloadUrl: 'https://github.com/dvqn-neyugn/vibepreflight/releases/download/v1.0.0/vibepreflight-vscode-1.0.0.vsix',
   githubRepoUrl: 'https://github.com/dvqn-neyugn/vibepreflight',
   npmPackageName: 'vibepreflight-cli',
   supportEmail: 'neyugn.q@proton.me',

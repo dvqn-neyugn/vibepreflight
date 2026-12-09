@@ -46,6 +46,7 @@
       <div class="nav-links">
         <a class="hide-mobile" href="#demo">Live Demo</a>
         <a class="hide-mobile" href="#features">Checks</a>
+        <a class="hide-mobile" href="#pro-previews">Pro Reports</a>
         <a href="#pricing">Pricing</a>
         <a class="btn btn-primary" href="#pricing">Get Pro Key</a>
       </div>
@@ -60,10 +61,16 @@
     </p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#demo">Try Live Browser Scanner</a>
+      <a class="btn btn-outline-blue" id="hero-vsix-btn" href="https://github.com/dvqn-neyugn/vibepreflight/releases/download/v1.0.0/vibepreflight-vscode-1.0.0.vsix" rel="noopener">Download VS Code (.vsix)</a>
       <a class="btn btn-secondary" href="#pricing">Compare Free vs Pro</a>
     </div>
-    <div class="cli-install" id="cli-install-cmd">
-      <span>$ npx vibepreflight-cli scan .</span>
+    <div class="install-stack">
+      <div class="cli-install" id="cli-install-cmd">
+        <span>$ npx vibepreflight-cli scan .</span>
+      </div>
+      <div class="cli-install vsix-cmd" id="vsix-install-cmd">
+        <span>$ code --install-extension vibepreflight-vscode-1.0.0.vsix</span>
+      </div>
     </div>
   </header>
 
@@ -127,6 +134,37 @@
       </div>
     </section>
 
+    <section class="section container" id="pro-previews">
+      <h2 class="section-title">See What Pro Unlocks</h2>
+      <p class="section-sub">Real, unmodified output generated directly by the VibePreflight Pro CLI — built for client security handovers and GitHub Actions CI gates.</p>
+      <div class="pro-preview-grid">
+        <article class="preview-card">
+          <div class="preview-card-head">
+            <h3>Executive HTML Audit Report</h3>
+            <span class="preview-flag">--format html</span>
+          </div>
+          <div class="preview-img-wrap">
+            <img src="./pro-html-preview.png" alt="VibePreflight Pro standalone Executive HTML Security Report showing score, severity cards, rule IDs, file locations, and remediation guidance" width="1280" height="760" loading="eager" />
+          </div>
+          <p class="preview-caption">Zero-dependency standalone HTML report you can attach directly to client deliveries, agency audits, or pre-launch sign-off checklists.</p>
+        </article>
+
+        <article class="preview-card">
+          <div class="preview-card-head">
+            <h3>GitHub Code Scanning SARIF &amp; Auto-Fix SQL</h3>
+            <span class="preview-flag">--format sarif --fix-sql</span>
+          </div>
+          <div class="preview-img-wrap">
+            <img src="./pro-sarif-preview.png" alt="VibePreflight Pro SARIF 2.1.0 CI output for GitHub Code Scanning alongside auto-generated idempotent Supabase RLS migration SQL patch" width="1280" height="760" loading="eager" />
+          </div>
+          <p class="preview-caption">Upload native SARIF 2.1.0 annotations directly to GitHub Security alerts and emit idempotent <code>BEGIN; ... COMMIT;</code> Supabase RLS remediation patches.</p>
+        </article>
+      </div>
+      <div class="preview-cta-row">
+        <a class="btn btn-primary" href="#pricing">Unlock Pro Reports &amp; CI SARIF ($19/mo or $79 Lifetime)</a>
+      </div>
+    </section>
+
     <section class="section container" id="pricing">
       <h2 class="section-title">Simple Self-Serve Software Pricing</h2>
       <p class="section-sub">Instant automated license key delivery via Polar.sh (Merchant of Record). 14-day no-questions-asked refund guarantee.</p>
@@ -137,12 +175,16 @@
             <div class="price-num">$0 <span>/ forever (MIT)</span></div>
             <ul class="price-list">
               <li>Unlimited local CLI scans (<code>text</code> &amp; <code>json</code>)</li>
-              <li>VS Code real-time Problems diagnostics</li>
+              <li>VS Code real-time Problems diagnostics (<code>.vsix</code>)</li>
               <li>Opt-in URL security &amp; GEO header audit</li>
               <li>Zero external dependencies, 100% offline</li>
             </ul>
           </div>
-          <a class="btn btn-secondary" href="#demo">Run Free Now</a>
+          <div class="card-actions-stack">
+            <a class="btn btn-outline-blue" id="pricing-vsix-btn" href="https://github.com/dvqn-neyugn/vibepreflight/releases/download/v1.0.0/vibepreflight-vscode-1.0.0.vsix" rel="noopener">Download VS Code (.vsix)</a>
+            <code class="vsix-mini-cmd">code --install-extension vibepreflight-vscode-1.0.0.vsix</code>
+            <a class="btn btn-secondary" href="#demo">Run Free in Browser</a>
+          </div>
         </div>
 
         <div class="price-card featured">
@@ -202,8 +244,14 @@
       const cfg = window.VIBEPREFLIGHT_CONFIG || {};
       const mBtn = document.getElementById('checkout-monthly-btn');
       const lBtn = document.getElementById('checkout-lifetime-btn');
+      const heroVsixBtn = document.getElementById('hero-vsix-btn');
+      const pricingVsixBtn = document.getElementById('pricing-vsix-btn');
       if (cfg.checkoutMonthlyUrl) mBtn.href = cfg.checkoutMonthlyUrl;
       if (cfg.checkoutLifetimeUrl) lBtn.href = cfg.checkoutLifetimeUrl;
+      if (cfg.vsixDownloadUrl) {
+        if (heroVsixBtn) heroVsixBtn.href = cfg.vsixDownloadUrl;
+        if (pricingVsixBtn) pricingVsixBtn.href = cfg.vsixDownloadUrl;
+      }
 
       const inputEl = document.getElementById('code-input');
       const scoreEl = document.getElementById('score-value');
