@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  CLI_VERSION,
   auditUrl,
   clearCachedLicense,
   formatHtmlReport,
@@ -47,7 +48,7 @@ function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`VibePreflight v1.0.0 — Local-First Pre-Launch Security & Supabase RLS Scanner
+  console.log(`VibePreflight v${CLI_VERSION} — Local-First Pre-Launch Security & Supabase RLS Scanner
 
 Usage:
   vibepreflight scan [path] [options]
@@ -81,7 +82,7 @@ async function main() {
   const cmd = positional[0];
 
   if (flags.version) {
-    console.log('vibepreflight 1.0.0');
+    console.log(`vibepreflight ${CLI_VERSION}`);
     process.exit(0);
   }
 
@@ -90,15 +91,18 @@ async function main() {
     process.exit(0);
   }
 
+  const licenseKeyFlag = typeof flags['license-key'] === 'string' ? flags['license-key'] : undefined;
+  const orgIdFlag = typeof flags['org-id'] === 'string' ? flags['org-id'] : undefined;
+
   if (cmd === 'license') {
     const sub = positional[1];
     if (sub === 'activate') {
-      const key = positional[2] || flags['license-key'];
+      const key = positional[2] || licenseKeyFlag;
       if (!key) {
         console.error('Error: Provide a Polar license key: vibepreflight license activate <KEY>');
         process.exit(2);
       }
-      const res = await validatePolarLicenseKey(key, { organizationId: flags['org-id'] });
+      const res = await validatePolarLicenseKey(key, { organizationId: orgIdFlag });
       if (!res.valid) {
         console.error(`License activation failed: ${res.reason}`);
         process.exit(1);
@@ -108,7 +112,7 @@ async function main() {
       process.exit(0);
     }
     if (sub === 'status') {
-      const res = await resolveLicense({ organizationId: flags['org-id'] });
+      const res = await resolveLicense({ organizationId: orgIdFlag });
       console.log(JSON.stringify(res, null, 2));
       process.exit(0);
     }
@@ -134,20 +138,24 @@ async function main() {
     process.exit(2);
   }
   const needsPro = format === 'sarif' || format === 'html' || Boolean(flags['fix-sql']);
-  if (needsPro) {
-    const license = await resolveLicense({
-      licenseKey: flags['license-key'],
-      organizationId: flags['org-id'],
+  const hasExplicitKey = Boolean(licenseKeyFlag || process.env.VIBEPREFLIGHT_LICENSE_KEY);
+  let licenseState = { valid: false, tier: 'free' };
+  if (needsPro || format === 'text') {
+    licenseState = await resolveLicense({
+      licenseKey: licenseKeyFlag,
+      organizationId: orgIdFlag,
       persist: false,
+      allowNetwork: needsPro || hasExplicitKey,
     });
-    if (!license.valid) {
-      console.error(
-        `Pro feature requested (${flags['fix-sql'] ? '--fix-sql' : `--format ${format}`}), but no valid Polar.sh Pro license was found.\n` +
-          `Reason: ${license.reason}\n` +
-          'Run `vibepreflight license activate <KEY>` or pass `--license-key <KEY>`.'
-      );
-      process.exit(3);
-    }
+  }
+  if (needsPro && !licenseState.valid) {
+    console.error(
+      `Pro feature requested (${flags['fix-sql'] ? '--fix-sql' : `--format ${format}`}), but no valid Polar.sh Pro license was found.\n` +
+        `Reason: ${licenseState.reason}\n` +
+        'Run `vibepreflight license activate <KEY>` or pass `--license-key <KEY>`.\n' +
+        'Get a Pro license: https://vibepreflight-c5i.pages.dev/#pricing'
+    );
+    process.exit(3);
   }
 
   let result;
@@ -167,7 +175,7 @@ async function main() {
   if (format === 'json') output = formatJsonReport(result);
   else if (format === 'sarif') output = formatSarifReport(result);
   else if (format === 'html') output = formatHtmlReport(result);
-  else output = formatTextReport(result);
+  else output = formatTextReport(result, { tier: licenseState.tier });
 
   if (flags.out) {
     const outPath = path.resolve(String(flags.out));

@@ -11,10 +11,13 @@ import { fileURLToPath } from 'node:url';
 const execFileAsync = promisify(execFile);
 
 import {
+  CLI_VERSION,
   auditUrl,
   clearCachedLicense,
   formatHtmlReport,
+  formatJsonReport,
   formatSarifReport,
+  formatTextReport,
   generateSupabaseRlsFixSql,
   loadCachedLicense,
   resolveLicense,
@@ -78,6 +81,7 @@ test('scanDirectory detects secrets, client-exposed env, Supabase RLS flaws, COR
     // Pro formatters produce valid outputs
     const sarif = JSON.parse(formatSarifReport(result));
     assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].tool.driver.version, '1.0.1');
     assert.equal(sarif.runs[0].tool.driver.informationUri, 'https://vibepreflight-c5i.pages.dev');
     assert.equal(sarif.runs[0].results.length, result.findings.length);
 
@@ -334,7 +338,8 @@ test('SQL edge cases (DISABLE RLS, IF EXISTS, policy name with ON, DROP POLICY f
     assert.ok(parsedOut.summary);
 
     const { stdout: verOut } = await execFileAsync(process.execPath, [CLI_BIN, '--version']);
-    assert.match(verOut, /vibepreflight 1\.0\.0/);
+    assert.match(verOut, /vibepreflight 1\.0\.1/);
+    assert.equal(CLI_VERSION, '1.0.1');
 
     let badFmtCode = 0;
     try {
@@ -347,5 +352,192 @@ test('SQL edge cases (DISABLE RLS, IF EXISTS, policy name with ON, DROP POLICY f
     await assert.rejects(() => auditUrl('file:///etc/passwd'), /Unsupported URL protocol/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Pro hint footer renders only for free text reports with findings and never pollutes pro/clean/JSON/SARIF/HTML outputs', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/v1/customer-portal/license-keys/validate') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          license_key: {
+            key: 'PRO-KEY-OK',
+            display_key: '****-OK',
+            status: 'granted',
+            expires_at: '2099-01-01T00:00:00Z',
+          },
+        })
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const apiBase = `http://127.0.0.1:${port}`;
+  const tmp = makeTempDir();
+  const supaDir = path.join(tmp, 'supa-proj');
+  const corsDir = path.join(tmp, 'cors-proj');
+  const cleanDir = path.join(tmp, 'clean-proj');
+  const pricingUrl = 'https://vibepreflight-c5i.pages.dev/#pricing';
+
+  try {
+    fs.mkdirSync(supaDir, { recursive: true });
+    fs.writeFileSync(path.join(supaDir, 'init.sql'), 'CREATE TABLE public.orders (id uuid PRIMARY KEY, user_id uuid);\n');
+
+    fs.mkdirSync(corsDir, { recursive: true });
+    fs.writeFileSync(path.join(corsDir, 'server.js'), "app.use(cors({ origin: '*', credentials: true }));\n");
+
+    fs.mkdirSync(cleanDir, { recursive: true });
+
+    const supaRes = scanDirectory(supaDir);
+    const corsRes = scanDirectory(corsDir);
+    const cleanRes = scanDirectory(cleanDir);
+
+    // 1. Free w/ findings (default & explicit free) shows concise 2-line Pro hint
+    const freeSupaText = formatTextReport(supaRes);
+    assert.ok(freeSupaText.includes('--fix-sql'));
+    assert.ok(freeSupaText.includes('--format sarif'));
+    assert.ok(freeSupaText.includes('--format html'));
+    assert.ok(freeSupaText.includes(pricingUrl));
+    assert.equal(formatTextReport(supaRes, { tier: 'free' }), freeSupaText);
+
+    const freeCorsText = formatTextReport(corsRes, { tier: 'free' });
+    assert.ok(freeCorsText.includes('--format sarif'));
+    assert.ok(freeCorsText.includes('--format html'));
+    assert.ok(freeCorsText.includes('--fix-sql'));
+    assert.ok(freeCorsText.includes(pricingUrl));
+
+    // 2. Free w/ 0 findings hides Pro hint
+    const freeCleanText = formatTextReport(cleanRes, { tier: 'free' });
+    assert.ok(!freeCleanText.includes(pricingUrl));
+    assert.ok(!freeCleanText.includes('Pro tip:'));
+
+    // 3. Pro w/ findings hides Pro hint
+    const proSupaText = formatTextReport(supaRes, { tier: 'pro' });
+    assert.ok(!proSupaText.includes(pricingUrl));
+    assert.ok(!proSupaText.includes('Pro tip:'));
+
+    // 4. Non-text formatters (json, sarif, html) stay completely free of the text Pro hint
+    assert.ok(!formatJsonReport(supaRes).includes(pricingUrl));
+    assert.ok(!formatSarifReport(supaRes).includes(pricingUrl));
+    assert.ok(!formatHtmlReport(supaRes).includes(pricingUrl));
+
+    // 5. CLI subprocess E2E checks across all 4 conditions
+    const freeEnv = { ...process.env, HOME: tmp, USERPROFILE: tmp, VIBEPREFLIGHT_LICENSE_KEY: '' };
+
+    const { stdout: cliFreeFindings } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'scan', supaDir, '--fail-on', 'none'],
+      { env: freeEnv }
+    );
+    assert.ok(cliFreeFindings.includes('--fix-sql'));
+    assert.ok(cliFreeFindings.includes(pricingUrl));
+
+    const { stdout: cliFreeClean } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'scan', cleanDir, '--fail-on', 'none'],
+      { env: freeEnv }
+    );
+    assert.ok(!cliFreeClean.includes(pricingUrl));
+
+    const { stdout: cliProFindings } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'scan', supaDir, '--license-key', 'PRO-KEY-OK', '--fail-on', 'none'],
+      { env: { ...freeEnv, VIBEPREFLIGHT_POLAR_API_BASE: apiBase } }
+    );
+    assert.ok(!cliProFindings.includes(pricingUrl));
+    assert.ok(!cliProFindings.includes('Pro tip:'));
+
+    const { stdout: cliJsonOut } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'scan', supaDir, '--format', 'json', '--fail-on', 'none'],
+      { env: freeEnv }
+    );
+    const parsedJson = JSON.parse(cliJsonOut);
+    assert.equal(parsedJson.findings.length, supaRes.findings.length);
+    assert.ok(!cliJsonOut.includes(pricingUrl));
+
+    // 6. Unlicensed Pro flag (--fix-sql) exits 3 and includes direct pricing URL in stderr
+    let fixSqlErr = null;
+    try {
+      await execFileAsync(
+        process.execPath,
+        [CLI_BIN, 'scan', supaDir, '--fix-sql', path.join(tmp, 'denied.sql')],
+        { env: freeEnv }
+      );
+    } catch (err) {
+      fixSqlErr = err;
+    }
+    assert.equal(fixSqlErr?.code, 3);
+    assert.ok(String(fixSqlErr?.stderr || '').includes(pricingUrl));
+
+    // 7. Cached Pro license (>7 days old) on FREE text scan makes ZERO network calls,
+    //    never hangs offline, never mutates license.json, and still suppresses the Pro tip!
+    const cacheDir = path.join(tmp, '.vibepreflight');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const cacheFile = path.join(cacheDir, 'license.json');
+    const staleDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(
+      cacheFile,
+      JSON.stringify({
+        valid: true,
+        tier: 'pro',
+        status: 'granted',
+        key: 'PRO-KEY-OK',
+        displayKey: '****-OK',
+        expiresAt: '2099-01-01T00:00:00Z',
+        validatedAtUtc: staleDate,
+      })
+    );
+
+    let hangingHits = 0;
+    const hangingServer = http.createServer(() => {
+      hangingHits += 1;
+    });
+    await new Promise((resolve) => hangingServer.listen(0, '127.0.0.1', resolve));
+    const hangingPort = hangingServer.address().port;
+    try {
+      const t0 = Date.now();
+      const { stdout: cliStaleCachedPro } = await execFileAsync(
+        process.execPath,
+        [CLI_BIN, 'scan', supaDir, '--fail-on', 'none'],
+        {
+          env: { ...freeEnv, VIBEPREFLIGHT_POLAR_API_BASE: `http://127.0.0.1:${hangingPort}` },
+          timeout: 3000,
+        }
+      );
+      assert.ok(Date.now() - t0 < 2500, 'Free scan with stale cache must not block on network');
+      assert.equal(hangingHits, 0, 'Free text scan must not hit Polar API for cached license');
+      assert.ok(!cliStaleCachedPro.includes(pricingUrl));
+      assert.ok(!cliStaleCachedPro.includes('Pro tip:'));
+      assert.equal(JSON.parse(fs.readFileSync(cacheFile, 'utf8')).validatedAtUtc, staleDate);
+
+      // Online resolveLicense({ persist: false }) on stale cache must also NOT overwrite license.json
+      const refreshedNoPersist = await resolveLicense({
+        cachePath: cacheFile,
+        apiBase,
+        persist: false,
+      });
+      assert.equal(refreshedNoPersist.valid, true);
+      assert.equal(JSON.parse(fs.readFileSync(cacheFile, 'utf8')).validatedAtUtc, staleDate);
+    } finally {
+      hangingServer.closeAllConnections?.();
+      hangingServer.close();
+    }
+
+    // 8. Bare --license-key (boolean flag without value) falls back cleanly to free tier without crashing
+    const { stdout: cliBareKey } = await execFileAsync(
+      process.execPath,
+      [CLI_BIN, 'scan', supaDir, '--license-key', '--fail-on', 'none'],
+      { env: { ...process.env, HOME: path.join(tmp, 'empty-home'), USERPROFILE: path.join(tmp, 'empty-home'), VIBEPREFLIGHT_LICENSE_KEY: '' } }
+    );
+    assert.ok(cliBareKey.includes(pricingUrl));
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

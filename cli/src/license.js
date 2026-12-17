@@ -154,8 +154,12 @@ export function clearCachedLicense(cachePath = getDefaultCachePath()) {
 export async function resolveLicense(options = {}) {
   const explicitKey = options.licenseKey || process.env.VIBEPREFLIGHT_LICENSE_KEY;
   const cachePath = options.cachePath || getDefaultCachePath();
+  const allowNetwork = options.allowNetwork !== false;
 
   if (explicitKey) {
+    if (!allowNetwork) {
+      return { valid: false, tier: 'free', reason: 'Network validation disabled for offline license check.' };
+    }
     const res = await validatePolarLicenseKey(explicitKey, options);
     if (res.valid && options.persist !== false) {
       saveCachedLicense({ ...res, key: explicitKey }, cachePath);
@@ -177,10 +181,16 @@ export async function resolveLicense(options = {}) {
     return { ...cached, fromCache: true };
   }
 
+  if (!allowNetwork) {
+    return { ...cached, fromCache: true, staleCache: true };
+  }
+
   if (cached.key) {
     const refreshed = await validatePolarLicenseKey(cached.key, options);
     if (refreshed.valid) {
-      saveCachedLicense({ ...refreshed, key: cached.key }, cachePath);
+      if (options.persist !== false) {
+        saveCachedLicense({ ...refreshed, key: cached.key }, cachePath);
+      }
       return refreshed;
     }
     return refreshed;

@@ -4,6 +4,14 @@
  * - Pro: sarif (SARIF 2.1.0), html (Standalone Executive Audit Report)
  */
 
+import fs from 'node:fs';
+
+export const CLI_VERSION = JSON.parse(
+  fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+).version;
+
+const PRO_PRICING_URL = 'https://vibepreflight-c5i.pages.dev/#pricing';
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -12,8 +20,9 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-export function formatTextReport(result) {
+export function formatTextReport(result, options = {}) {
   const { summary, findings, target, filesScanned } = result;
+  const tier = String(options?.tier || 'free').toLowerCase();
   const lines = [
     '============================================================',
     `VibePreflight Security Report | Score: ${summary.score}/100`,
@@ -33,6 +42,21 @@ export function formatTextReport(result) {
     lines.push(`  Detail:   ${f.message}`);
     lines.push(`  Fix:      ${f.remediation}`);
     lines.push('');
+  }
+
+  if (tier !== 'pro') {
+    const hasSupabaseFindings = findings.some((f) => String(f.ruleId || '').startsWith('VP-SUPA-'));
+    if (hasSupabaseFindings) {
+      lines.push(
+        'Pro tip: Auto-generate an idempotent Supabase RLS patch with --fix-sql patch.sql,',
+        `         or export --format sarif (GitHub Code Scanning) & --format html -> ${PRO_PRICING_URL}`
+      );
+    } else {
+      lines.push(
+        'Pro tip: Unlock --format sarif (GitHub Code Scanning CI), --format html (Executive Audit Report),',
+        `         & --fix-sql Supabase RLS patches -> ${PRO_PRICING_URL}`
+      );
+    }
   }
 
   return lines.join('\n');
@@ -71,7 +95,7 @@ export function formatSarifReport(result) {
         tool: {
           driver: {
             name: 'VibePreflight',
-            version: '1.0.0',
+            version: CLI_VERSION,
             informationUri: 'https://vibepreflight-c5i.pages.dev',
             rules: [...uniqueRules.values()],
           },

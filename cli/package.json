@@ -1,6 +1,6 @@
 {
   "name": "vibepreflight-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local-first pre-launch security & Supabase RLS pre-flight scanner for AI-coded (Cursor/Lovable/Bolt/Next.js) apps.",
   "type": "module",
   "main": "./src/index.js",
