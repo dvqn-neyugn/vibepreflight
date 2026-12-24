@@ -541,3 +541,171 @@ test('Pro hint footer renders only for free text reports with findings and never
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('composite GitHub Action (action.yml) validates metadata and executes locally for free fail, clean pass, and Pro SARIF', async () => {
+  const actionPath = path.resolve(__dirname, '..', '..', 'action.yml');
+  const rawAction = fs.readFileSync(actionPath, 'utf8');
+
+  // 1. Structural & security invariants for GitHub Composite Action YAML
+  assert.match(rawAction, /^name:\s/m);
+  assert.match(rawAction, /^description:\s/m);
+  assert.match(rawAction, /using:\s*'composite'/);
+  assert.match(rawAction, /shell:\s*bash/);
+  assert.ok(
+    rawAction.includes('${{ github.action_path }}/cli/bin/vibepreflight.js'),
+    'action.yml must execute local cli/bin/vibepreflight.js via github.action_path'
+  );
+  assert.ok(rawAction.includes('value: ${{ steps.scan.outputs.score }}'));
+  assert.ok(rawAction.includes('value: ${{ steps.scan.outputs.findings-count }}'));
+  assert.ok(rawAction.includes('value: ${{ steps.scan.outputs.sarif-file }}'));
+
+  // Extract the exact `run: |` script block from action.yml and verify zero direct `${{ inputs.* }}` shell injection
+  const runMatch = rawAction.match(/\n(\s+)run:\s*\|\r?\n([\s\S]+)$/);
+  assert.ok(runMatch, 'Expected run: | block in action.yml');
+  const baseIndent = runMatch[1].length + 2;
+  const scriptLines = runMatch[2]
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => (line.startsWith(' '.repeat(baseIndent)) ? line.slice(baseIndent) : line));
+  const actionScript = scriptLines.join('\n');
+  assert.ok(!actionScript.includes('${{'), 'run: shell body must not directly interpolate ${{ ... }} expressions');
+
+  // Resolve bash binary (prefer Git Bash on Windows over WSL system32\bash.exe)
+  const gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe';
+  const bashBin = process.platform === 'win32' && fs.existsSync(gitBash) ? gitBash : 'bash';
+
+  const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/v1/customer-portal/license-keys/validate') {
+      let body = '';
+      req.on('data', (chunk) => { body += chunk; });
+      req.on('end', () => {
+        const parsed = JSON.parse(body);
+        if (parsed.key === 'VALID-ACTION-PRO-KEY') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              license_key: {
+                key: parsed.key,
+                display_key: '****-ACT',
+                status: 'granted',
+                expires_at: '2099-01-01T00:00:00Z',
+              },
+            })
+          );
+          return;
+        }
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ detail: 'Not found' }));
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const apiBase = `http://127.0.0.1:${server.address().port}`;
+  const tmp = makeTempDir();
+
+  try {
+    const vulnDir = path.join(tmp, 'vuln-esm-repo');
+    fs.mkdirSync(vulnDir, { recursive: true });
+    fs.writeFileSync(path.join(vulnDir, 'package.json'), '{"name":"esm-fixture","type":"module"}\n');
+    fs.writeFileSync(
+      path.join(vulnDir, 'schema.sql'),
+      'CREATE TABLE public.orders (id uuid PRIMARY KEY, user_id uuid);\nGRANT ALL ON TABLE public.orders TO anon;\n'
+    );
+
+    const cleanDir = path.join(tmp, 'clean-repo');
+    fs.mkdirSync(cleanDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(cleanDir, 'schema.sql'),
+      'CREATE TABLE public.notes (id uuid PRIMARY KEY, user_id uuid);\nALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;\nCREATE POLICY "notes_own" ON public.notes FOR ALL TO authenticated USING ((SELECT auth.uid()) = user_id) WITH CHECK ((SELECT auth.uid()) = user_id);\n'
+    );
+
+    const runAction = async (envOverrides, cwd) => {
+      const ghOut = path.join(tmp, `gh-out-${Math.random().toString(16).slice(2)}.txt`);
+      const ghSum = path.join(tmp, `gh-sum-${Math.random().toString(16).slice(2)}.md`);
+      fs.writeFileSync(ghOut, '', 'utf8');
+      fs.writeFileSync(ghSum, '', 'utf8');
+      const env = {
+        ...process.env,
+        HOME: path.join(tmp, 'clean-home'),
+        USERPROFILE: path.join(tmp, 'clean-home'),
+        VIBEPREFLIGHT_LICENSE_KEY: '',
+        VIBEPREFLIGHT_POLAR_API_BASE: apiBase,
+        VP_CLI: CLI_BIN,
+        INPUT_PATH: '.',
+        INPUT_FAIL_ON: 'critical',
+        INPUT_LICENSE_KEY: '',
+        INPUT_SARIF_FILE: 'vibepreflight.sarif',
+        GITHUB_OUTPUT: ghOut,
+        GITHUB_STEP_SUMMARY: ghSum,
+        ...envOverrides,
+      };
+      let code = 0;
+      let stdout = '';
+      let stderr = '';
+      try {
+        const res = await execFileAsync(bashBin, ['-c', actionScript], { cwd, env });
+        stdout = res.stdout;
+        stderr = res.stderr;
+      } catch (err) {
+        code = err.code;
+        stdout = err.stdout || '';
+        stderr = err.stderr || '';
+      }
+      const outputs = Object.fromEntries(
+        fs
+          .readFileSync(ghOut, 'utf8')
+          .trim()
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .map((line) => {
+            const idx = line.indexOf('=');
+            return [line.slice(0, idx), line.slice(idx + 1)];
+          })
+      );
+      const summary = fs.readFileSync(ghSum, 'utf8');
+      return { code, stdout, stderr, outputs, summary };
+    };
+
+    // Scenario A: Vulnerable ESM repo, Free tier, fail-on: critical -> exits 1, exports score & findings-count
+    const vulnRun = await runAction({ INPUT_PATH: vulnDir, INPUT_FAIL_ON: 'critical' }, vulnDir);
+    assert.equal(vulnRun.code, 1, `Expected exit code 1, got ${vulnRun.code}\nstderr: ${vulnRun.stderr}`);
+    assert.equal(Number(vulnRun.outputs.score) < 100, true);
+    assert.equal(Number(vulnRun.outputs['findings-count']), 2);
+    assert.equal(vulnRun.outputs['sarif-file'], '');
+    assert.ok(vulnRun.summary.includes('VibePreflight Security Scan'));
+    assert.ok(vulnRun.stdout.includes('VP-SUPA-001'));
+
+    // Scenario B: Clean repo, Free tier -> exits 0, score=100, findings-count=0
+    const cleanRun = await runAction({ INPUT_PATH: cleanDir, INPUT_FAIL_ON: 'critical' }, cleanDir);
+    assert.equal(cleanRun.code, 0, `Expected exit code 0, got ${cleanRun.code}\nstderr: ${cleanRun.stderr}`);
+    assert.equal(cleanRun.outputs.score, '100');
+    assert.equal(cleanRun.outputs['findings-count'], '0');
+    assert.equal(cleanRun.outputs['sarif-file'], '');
+
+    // Scenario C: Pro tier with valid Polar license key on vulnerable repo -> generates SARIF BEFORE failing with exit 1!
+    const sarifOutPath = path.join(tmp, 'ci-report.sarif');
+    const proRun = await runAction(
+      {
+        INPUT_PATH: vulnDir,
+        INPUT_FAIL_ON: 'critical',
+        INPUT_LICENSE_KEY: 'VALID-ACTION-PRO-KEY',
+        INPUT_SARIF_FILE: sarifOutPath,
+      },
+      vulnDir
+    );
+    assert.equal(proRun.code, 1, `Expected exit code 1 on critical findings, got ${proRun.code}\nstderr: ${proRun.stderr}`);
+    assert.equal(proRun.outputs['sarif-file'], sarifOutPath);
+    assert.equal(Number(proRun.outputs['findings-count']), 2);
+    const sarif = JSON.parse(fs.readFileSync(sarifOutPath, 'utf8'));
+    assert.equal(sarif.version, '2.1.0');
+    assert.equal(sarif.runs[0].results.length, 2);
+    assert.ok(!proRun.stdout.includes('Pro tip:'), 'Pro action run should not print free-tier Pro tip');
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

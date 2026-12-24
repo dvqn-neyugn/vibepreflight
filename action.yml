@@ -1,0 +1,108 @@
+name: 'VibePreflight Security & Supabase RLS Scanner'
+description: 'Zero-dependency pre-launch security & Supabase RLS scanner for Next.js, Vite, and Postgres/Supabase repos with optional SARIF CI export.'
+author: 'VibePreflight'
+
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Directory path to scan relative to the workspace root.'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Minimum severity threshold to fail the step (critical, high, medium, none).'
+    required: false
+    default: 'critical'
+  license-key:
+    description: 'Optional Polar.sh Pro license key to export a SARIF 2.1.0 report for GitHub Code Scanning.'
+    required: false
+    default: ''
+  sarif-file:
+    description: 'Output file path for the SARIF 2.1.0 report when license-key is provided.'
+    required: false
+    default: 'vibepreflight.sarif'
+
+outputs:
+  score:
+    description: 'Pre-flight security score (0-100).'
+    value: ${{ steps.scan.outputs.score }}
+  findings-count:
+    description: 'Total number of security findings detected.'
+    value: ${{ steps.scan.outputs.findings-count }}
+  sarif-file:
+    description: 'Path to the generated SARIF 2.1.0 report file (empty when license-key is not provided).'
+    value: ${{ steps.scan.outputs.sarif-file }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run VibePreflight security scan
+      id: scan
+      shell: bash
+      env:
+        VP_CLI: ${{ github.action_path }}/cli/bin/vibepreflight.js
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_LICENSE_KEY: ${{ inputs.license-key }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set -euo pipefail
+
+        if ! command -v node >/dev/null 2>&1; then
+          echo "::error::Node.js >= 18 is required to run VibePreflight."
+          exit 2
+        fi
+
+        NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
+        if [ "$NODE_MAJOR" -lt 18 ]; then
+          echo "::error::VibePreflight requires Node.js >= 18 (found $(node -v))."
+          exit 2
+        fi
+
+        TARGET_PATH="${INPUT_PATH:-.}"
+        FAIL_ON="${INPUT_FAIL_ON:-critical}"
+
+        JSON_TMP="$(node -e "const os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');process.stdout.write(path.join(process.env.RUNNER_TEMP||os.tmpdir(),'vp-'+crypto.randomBytes(6).toString('hex')+'.json'));")"
+        trap 'rm -f "$JSON_TMP"' EXIT
+
+        node "$VP_CLI" scan "$TARGET_PATH" --format json --fail-on none --out "$JSON_TMP" >/dev/null
+
+        SCORE="$(node -e "const fs=require('node:fs');const r=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));process.stdout.write(String(r.summary.score));" "$JSON_TMP")"
+        FINDINGS_COUNT="$(node -e "const fs=require('node:fs');const r=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));process.stdout.write(String(r.summary.total));" "$JSON_TMP")"
+
+        SARIF_OUT=""
+        if [ -n "$INPUT_LICENSE_KEY" ]; then
+          SARIF_TARGET="${INPUT_SARIF_FILE:-vibepreflight.sarif}"
+          VIBEPREFLIGHT_LICENSE_KEY="$INPUT_LICENSE_KEY" node "$VP_CLI" scan "$TARGET_PATH" --format sarif --out "$SARIF_TARGET" --fail-on none
+          SARIF_OUT="$SARIF_TARGET"
+        fi
+
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then
+          {
+            echo "score=${SCORE}"
+            echo "findings-count=${FINDINGS_COUNT}"
+            echo "sarif-file=${SARIF_OUT}"
+          } >> "$GITHUB_OUTPUT"
+        fi
+
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "### VibePreflight Security Scan"
+            echo ""
+            echo "| Metric | Value |"
+            echo "|---|---|"
+            echo "| Security Score | **${SCORE}/100** |"
+            echo "| Findings | **${FINDINGS_COUNT}** |"
+            if [ -n "$SARIF_OUT" ]; then
+              echo "| SARIF Report | \`${SARIF_OUT}\` |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        if [ -n "$INPUT_LICENSE_KEY" ]; then
+          VIBEPREFLIGHT_LICENSE_KEY="$INPUT_LICENSE_KEY" node "$VP_CLI" scan "$TARGET_PATH" --format text --fail-on "$FAIL_ON"
+        else
+          node "$VP_CLI" scan "$TARGET_PATH" --format text --fail-on "$FAIL_ON"
+        fi

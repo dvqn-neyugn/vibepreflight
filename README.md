@@ -15,7 +15,7 @@ Built for modern AI-assisted stacks (**Cursor, Lovable, Bolt, v0, Next.js, Vite,
 npx vibepreflight-cli scan .
 
 # Audit your own opt-in staging/production URL for headers, robots.txt, sitemap.xml, llms.txt
-npx vibepreflight-cli scan --url https://your-own-app.com
+npx vibepreflight-cli audit-url https://your-own-app.com
 
 # Output JSON for scripts/CI
 npx vibepreflight-cli scan . --format json
@@ -23,6 +23,47 @@ npx vibepreflight-cli scan . --format json
 
 Or try the **100% client-side interactive browser scanner** (nothing uploaded to any server):
 👉 **https://vibepreflight-c5i.pages.dev/**
+
+## GitHub Actions CI (Zero Setup Latency)
+
+Run VibePreflight directly in GitHub Actions with **zero `npm install` latency** (executes the bundled zero-dependency Node >= 18 CLI inside `${{ github.action_path }}/cli/bin/vibepreflight.js`):
+
+```yaml
+- uses: actions/checkout@v4
+- id: preflight
+  uses: dvqn-neyugn/vibepreflight@v1
+  with:
+    path: '.'
+    fail-on: 'critical'
+```
+
+### Optional: Pro SARIF Upload to GitHub Code Scanning
+
+Pass a Polar.sh Pro `license-key` secret to automatically emit `vibepreflight.sarif` (even when `fail-on` fails the build) and upload alerts to GitHub Security:
+
+```yaml
+- uses: actions/checkout@v4
+- id: preflight
+  uses: dvqn-neyugn/vibepreflight@v1
+  with:
+    path: '.'
+    fail-on: 'critical'
+    license-key: ${{ secrets.VIBEPREFLIGHT_LICENSE_KEY }}
+- if: always() && steps.preflight.outputs.sarif-file != ''
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: ${{ steps.preflight.outputs.sarif-file }}
+```
+
+| Input / Output | Kind | Default | Description |
+|---|---|---|---|
+| `path` | Input | `.` | Directory path to scan relative to the workspace root |
+| `fail-on` | Input | `critical` | Failure threshold: `critical`, `high`, `medium`, or `none` |
+| `license-key` | Input | `""` | Optional Polar.sh Pro license key for SARIF 2.1.0 export |
+| `sarif-file` | Input | `vibepreflight.sarif` | Output path for the generated SARIF 2.1.0 report |
+| `score` | Output | — | Pre-flight security score (`0`–`100`) |
+| `findings-count` | Output | — | Total number of security findings detected |
+| `sarif-file` | Output | — | Generated SARIF report path (empty when `license-key` is unset) |
 
 ## Free (MIT) vs Pro Features
 
@@ -42,6 +83,7 @@ Or try the **100% client-side interactive browser scanner** (nothing uploaded to
 *(All Pro software licenses are delivered automatically via Polar.sh License Keys — zero consulting or human services included.)*
 
 ## Repository Layout
+- [`action.yml`](./action.yml) — Zero-dependency Composite GitHub Action (`dvqn-neyugn/vibepreflight@v1`) exporting `score`, `findings-count`, and optional Pro SARIF reports.
 - [`cli/`](./cli) — Published npm package [`vibepreflight-cli`](https://www.npmjs.com/package/vibepreflight-cli) (zero runtime dependencies, `node --test` verified).
 - [`vscode-extension/`](./vscode-extension) — Real-time VS Code diagnostics & RLS patch command (`vibepreflight-vscode`).
 - [`site/`](./site) — Static landing site & 100% client-side browser scanner deployed at https://vibepreflight-c5i.pages.dev/.

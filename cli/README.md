@@ -15,7 +15,7 @@ npx vibepreflight-cli audit-url https://your-own-app.com
 
 ## Free vs Pro (Polar.sh License Key)
 - **Free (MIT):** Unlimited local scans (`text` & `json`) and opt-in URL audits.
-- **Pro:** Activate your Polar.sh license key (`vibepreflight license activate <KEY>`) to unlock:
+- **Pro ([Pricing & Checkout](https://vibepreflight-c5i.pages.dev/#pricing)):** Activate your Polar.sh license key (`vibepreflight license activate <KEY>`) to unlock:
   - `--format sarif` (SARIF 2.1.0 for GitHub Code Scanning & CI/CD)
   - `--format html` (Standalone Executive Security Report)
   - `--fix-sql patch.sql` (Auto-generated idempotent Supabase RLS migration script)

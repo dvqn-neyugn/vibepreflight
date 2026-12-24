@@ -8,7 +8,7 @@ import struct
 import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 SITE_DIR = Path(__file__).resolve().parents[1]
 ASSETS_DIR = SITE_DIR / "assets"
@@ -96,10 +96,24 @@ def test_site_e2e_interactive_demo_legal_and_screenshots() -> None:
                 natural_width = img.evaluate("el => el.complete ? el.naturalWidth : 0")
                 assert natural_width > 0, f"Preview image {img_src} failed to load (naturalWidth={natural_width})"
 
-            # Capture desktop full-page screenshot + hero/demo viewport screenshot
+            # Verify GitHub Actions CI snippet is rendered before full-page screenshot (keeps nav at top)
+            ci_code = page.locator("#ci-yaml-code")
+            assert "uses: dvqn-neyugn/vibepreflight@v1" in ci_code.inner_text()
+
+            # Capture desktop full-page screenshot at scroll top (y=0)
             desktop_full = ASSETS_DIR / "site-desktop-1440-full.png"
             page.screenshot(path=str(desktop_full), full_page=True)
             _assert_png(desktop_full)
+
+            # 1c. Verify GitHub Actions CI Pro SARIF tab switch and 1-click Copy button under CSP
+            page.click('button[data-ci-tab="sarif"]')
+            sarif_yaml = ci_code.inner_text()
+            assert "VIBEPREFLIGHT_LICENSE_KEY" in sarif_yaml
+            assert "github/codeql-action/upload-sarif@v3" in sarif_yaml
+            page.click("#copy-ci-btn")
+            expect(page.locator("#copy-ci-btn")).to_have_text("Copied!")
+            page.click('button[data-ci-tab="free"]')
+            assert "uses: dvqn-neyugn/vibepreflight@v1" in ci_code.inner_text()
 
             # 2. Switch to Preset 2 (Leaked .env & CORS)
             page.click('button[data-preset="env"]')

@@ -10,6 +10,7 @@ export {
   clearCachedLicense,
 } from './license.js';
 export {
+  CLI_VERSION,
   formatTextReport,
   formatJsonReport,
   formatSarifReport,

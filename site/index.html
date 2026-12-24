@@ -46,6 +46,7 @@
       <div class="nav-links">
         <a class="hide-mobile" href="#demo">Live Demo</a>
         <a class="hide-mobile" href="#features">Checks</a>
+        <a class="hide-mobile" href="#ci-action">GitHub Action</a>
         <a class="hide-mobile" href="#pro-previews">Pro Reports</a>
         <a href="#pricing">Pricing</a>
         <a class="btn btn-primary" href="#pricing">Get Pro Key</a>
@@ -130,6 +131,25 @@
         <div class="feature-card">
           <h3>CI SARIF, HTML &amp; URL Audits</h3>
           <p>Validate opt-in production URLs for HSTS, CSP, <code>robots.txt</code>, <code>sitemap.xml</code>, and <code>llms.txt</code>. Pro license unlocks SARIF 2.1.0 for GitHub Code Scanning, HTML reports, and <code>--fix-sql</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="ci-action">
+      <h2 class="section-title">Drop into GitHub Actions CI in 5 Lines</h2>
+      <p class="section-sub">Zero-dependency Composite GitHub Action — runs straight from Node.js &ge; 18 with zero <code>npm install</code> latency, exports <code>score</code> &amp; <code>findings-count</code>, and optionally uploads Pro SARIF 2.1.0 alerts to GitHub Code Scanning.</p>
+      <div class="ci-box">
+        <div class="ci-toolbar">
+          <div class="ci-tabs" role="tablist" aria-label="GitHub Actions workflow modes">
+            <button type="button" class="preset-btn active" data-ci-tab="free" role="tab" aria-selected="true">Free CI Gate (5 lines)</button>
+            <button type="button" class="preset-btn" data-ci-tab="sarif" role="tab" aria-selected="false">Pro + GitHub Code Scanning SARIF</button>
+          </div>
+          <button type="button" class="btn btn-primary ci-copy-btn" id="copy-ci-btn">Copy Workflow YAML</button>
+        </div>
+        <pre class="ci-code" id="ci-yaml-code"></pre>
+        <div class="ci-meta-row">
+          <span>Exports: <code>steps.preflight.outputs.score</code> &middot; <code>findings-count</code> &middot; <code>sarif-file</code></span>
+          <a href="https://github.com/dvqn-neyugn/vibepreflight/blob/main/action.yml" target="_blank" rel="noopener">View action.yml on GitHub &rarr;</a>
         </div>
       </div>
     </section>
@@ -305,6 +325,66 @@
         toggleFixBtn.textContent = hidden ? 'Hide SQL Patch' : 'Show SQL Patch';
       });
 
+      const CI_SNIPPETS = {
+        free: `- uses: actions/checkout@v4\n- id: preflight\n  uses: dvqn-neyugn/vibepreflight@v1\n  with:\n    path: '.'\n    fail-on: 'critical'`,
+        sarif: `- uses: actions/checkout@v4\n- id: preflight\n  uses: dvqn-neyugn/vibepreflight@v1\n  with:\n    path: '.'\n    fail-on: 'critical'\n    license-key: \${{ secrets.VIBEPREFLIGHT_LICENSE_KEY }}\n- if: always() && steps.preflight.outputs.sarif-file != ''\n  uses: github/codeql-action/upload-sarif@v3\n  with:\n    sarif_file: \${{ steps.preflight.outputs.sarif-file }}`
+      };
+
+      const ciCodeEl = document.getElementById('ci-yaml-code');
+      const copyCiBtn = document.getElementById('copy-ci-btn');
+      let currentCiTab = 'free';
+      let copyResetTimer = null;
+
+      function renderCiSnippet() {
+        if (ciCodeEl) ciCodeEl.textContent = CI_SNIPPETS[currentCiTab] || CI_SNIPPETS.free;
+      }
+
+      function copyTextSafely(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) { /* ignore */ }
+        document.body.removeChild(ta);
+      }
+
+      document.querySelectorAll('[data-ci-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-ci-tab]').forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          currentCiTab = btn.getAttribute('data-ci-tab');
+          renderCiSnippet();
+        });
+      });
+
+      if (copyCiBtn) {
+        copyCiBtn.addEventListener('click', () => {
+          const snippet = CI_SNIPPETS[currentCiTab] || CI_SNIPPETS.free;
+          copyTextSafely(snippet).then(() => {
+            copyCiBtn.textContent = 'Copied!';
+            if (copyResetTimer) clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(() => {
+              copyCiBtn.textContent = 'Copy Workflow YAML';
+            }, 2000);
+          });
+        });
+      }
+
+      renderCiSnippet();
       inputEl.value = PRESETS.supabase;
       runScan();
     })();
