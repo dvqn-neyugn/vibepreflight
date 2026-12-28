@@ -134,9 +134,21 @@ function activate(context) {
       collection.set(uri, diags);
     }
 
-    vscode.window.showInformationMessage(
-      `VibePreflight scanned ${filesChecked} file(s) and found ${totalFindings} security issue(s).`
-    );
+    const cfg = vscode.workspace.getConfiguration('vibepreflight');
+    const hasLicense = Boolean(cfg && String(cfg.get('polarLicenseKey') || '').trim());
+    const summaryMsg = `VibePreflight scanned ${filesChecked} file(s) and found ${totalFindings} security issue(s).`;
+    if (totalFindings > 0 && !hasLicense) {
+      const choice = vscode.window.showInformationMessage(summaryMsg, 'Export SARIF / HTML (Pro)');
+      if (choice && typeof choice.then === 'function') {
+        choice.then((picked) => {
+          if (picked === 'Export SARIF / HTML (Pro)' && vscode.env && typeof vscode.env.openExternal === 'function' && vscode.Uri && typeof vscode.Uri.parse === 'function') {
+            vscode.env.openExternal(vscode.Uri.parse('https://vibepreflight-c5i.pages.dev/#pricing'));
+          }
+        });
+      }
+    } else {
+      vscode.window.showInformationMessage(summaryMsg);
+    }
     return { filesChecked, totalFindings };
   });
 

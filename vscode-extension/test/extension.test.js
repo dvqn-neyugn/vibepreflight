@@ -13,6 +13,7 @@ function createMockVscode(workspaceDir) {
   const diagnosticsMap = new Map();
   const commands = new Map();
   const messages = [];
+  const openedUrls = [];
   const listeners = { open: null, save: null, close: null };
   let openedDoc = null;
 
@@ -33,6 +34,10 @@ function createMockVscode(workspaceDir) {
     },
     Uri: {
       file: (p) => ({ scheme: 'file', fsPath: p, toString: () => `file://${p}` }),
+      parse: (u) => ({ scheme: 'https', toString: () => u }),
+    },
+    env: {
+      openExternal: (uri) => openedUrls.push(uri.toString()),
     },
     languages: {
       createDiagnosticCollection: () => ({
@@ -44,7 +49,9 @@ function createMockVscode(workspaceDir) {
     },
     workspace: {
       workspaceFolders: [{ uri: { fsPath: workspaceDir } }],
-      getConfiguration: () => ({ get: () => true }),
+      getConfiguration: () => ({
+        get: (key) => (key === 'polarLicenseKey' ? '' : true),
+      }),
       onDidOpenTextDocument: (fn) => { listeners.open = fn; return { dispose: () => {} }; },
       onDidSaveTextDocument: (fn) => { listeners.save = fn; return { dispose: () => {} }; },
       onDidCloseTextDocument: (fn) => { listeners.close = fn; return { dispose: () => {} }; },
@@ -52,14 +59,17 @@ function createMockVscode(workspaceDir) {
     },
     window: {
       activeTextEditor: null,
-      showInformationMessage: (msg) => messages.push(msg),
-      showWarningMessage: (msg) => messages.push(msg),
+      showInformationMessage: (msg, ...actions) => {
+        messages.push({ msg, actions });
+        return Promise.resolve(actions[0]);
+      },
+      showWarningMessage: (msg) => messages.push({ msg, actions: [] }),
       showTextDocument: async (doc) => doc,
     },
     commands: {
       registerCommand: (name, fn) => { commands.set(name, fn); return { dispose: () => {} }; },
     },
-    __state: { diagnosticsMap, commands, messages, listeners, getOpenedDoc: () => openedDoc },
+    __state: { diagnosticsMap, commands, messages, openedUrls, listeners, getOpenedDoc: () => openedDoc },
   };
   return mock;
 }
@@ -114,6 +124,11 @@ test('VS Code extension activates, publishes diagnostics on save, scans workspac
     const summary = await scanCmd();
     assert.equal(summary.filesChecked, 2);
     assert.equal(summary.totalFindings, 2);
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      mockVscode.__state.openedUrls.includes('https://vibepreflight-c5i.pages.dev/#pricing'),
+      'Expected Pro CTA button click to open pricing page'
+    );
 
     // Run Generate RLS Fix command
     mockVscode.window.activeTextEditor = { document: doc };

@@ -2,15 +2,23 @@
   "name": "vibepreflight-vscode",
   "displayName": "VibePreflight — Supabase RLS & Pre-Launch Security Guard",
   "description": "Real-time VS Code diagnostics for Supabase RLS gaps, leaked API keys, NEXT_PUBLIC_/VITE_ secret exposure, wildcard CORS, and exposed sourcemaps.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "vibepreflight",
   "homepage": "https://vibepreflight-c5i.pages.dev",
+  "bugs": {
+    "url": "https://github.com/dvqn-neyugn/vibepreflight/issues"
+  },
+  "qna": "https://github.com/dvqn-neyugn/vibepreflight/issues",
   "repository": {
     "type": "git",
     "url": "https://github.com/dvqn-neyugn/vibepreflight.git"
   },
   "license": "MIT",
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0b1120",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
